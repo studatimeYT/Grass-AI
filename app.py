@@ -12,27 +12,6 @@ import gradio as gr
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 MODEL = os.getenv("OPENROUTER_MODEL", "openrouter/free")
 
-SCENE_PRESETS = {
-    "Queen Slime's Experiment": {
-        "title": "Queen Slime's Experiment",
-        "setting": "You are in an underground Terraria-inspired research laboratory. Scientists have been studying royal slime samples and have prepared an experimental serum. A containment accident exposes you to the serum, beginning a gradual transformation into a humanoid Queen Slime. The transformation should unfold step by step through physical sensations and visible changes. The scientists react and speak, but never control the user's actions, thoughts, feelings, or dialogue. Queen Slime is not already present; this is the user's transformation.",
-        "opening": "The underground laboratory hums with machinery. Behind the glass, a containment tank filled with shimmering pink royal slime begins to shake. A scientist looks up from the monitor.\n\n\"Wait... the serum is reacting to someone in the room.\"\n\nA thin stream of glowing pink liquid slips from a cracked pipe and reaches the floor near you. The scientist hurriedly approaches, holding a scanner.\n\n\"Stay calm. We need to check whether it touched you...\""
-    },
-    "The Hallowed Curse": {
-        "title": "The Hallowed Curse",
-        "setting": "You are exploring a quiet forest at the edge of the Hallow. A strange luminous butterfly lands on your hand, leaving behind a glowing mark. A magical transformation slowly begins, changing you into a humanoid Hallowed fairy-like being inspired by Terraria's Empress of Light. The transformation is gradual and mysterious, with each new change becoming noticeable over time. The forest and its magic respond to the changes. Never decide the user's actions, thoughts, feelings, or dialogue.",
-        "opening": "The forest is unusually quiet. Pale crystals glimmer between the roots, and tiny motes of light drift through the trees. A luminous butterfly floats out of the darkness and gently lands on your hand.\n\nA warm spark flashes beneath its wings. A delicate, glowing mark appears where it touched you, spreading a faint shimmer across your skin.\n\nFrom somewhere among the trees, a soft voice whispers: \"The Hallow has noticed you...\""
-    }
-}
-
-
-def apply_scene_preset(preset_name):
-    preset = SCENE_PRESETS.get(preset_name)
-    if not preset:
-        return gr.update(), gr.update(), gr.update(), gr.update()
-    return True, preset["title"], preset["setting"], preset["opening"]
-
-
 def export_chat_settings(use_character, character_name, character_description,
                          use_scene, scene_title, scene_setting, scene_opening,
                          use_persona, persona_name, persona_description,
@@ -390,13 +369,6 @@ with gr.Blocks(title="Grass AI") as demo:
 
     with gr.Accordion("🎬 Scene setup", open=False):
         use_scene = gr.Checkbox(label="Enable scene", value=False)
-        scene_preset = gr.Dropdown(
-            label="Load a ready-made scene",
-            choices=list(SCENE_PRESETS.keys()),
-            value=None,
-            interactive=True
-        )
-        load_scene_button = gr.Button("Load selected scene")
         scene_title = gr.Textbox(label="Scene title", placeholder="e.g. Lost in the Hotel")
         scene_setting = gr.Textbox(label="Setting and situation", placeholder="Where does the scene take place? What is happening?", lines=4)
         scene_opening = gr.Textbox(label="Opening scene", placeholder="Write the opening narration or the first thing the character says...", lines=4)
@@ -445,12 +417,6 @@ with gr.Blocks(title="Grass AI") as demo:
             scale=6,
         )
         send_button = gr.Button("Send", variant="primary", scale=1)
-
-    load_scene_button.click(
-        fn=apply_scene_preset,
-        inputs=[scene_preset],
-        outputs=[use_scene, scene_title, scene_setting, scene_opening],
-    )
 
     settings_inputs = [
         use_character, character_name, character_description,
