@@ -455,8 +455,12 @@ with gr.Blocks(title="Grass AI") as demo:
         use_research, research_notes,
     ]
     send_outputs = [chatbot, chat_store, chat_picker, message_box, image_reference]
-    gr.on(
-        triggers=[send_button.click, message_box.submit],
+    send_button.click(
+        fn=send_message,
+        inputs=send_inputs,
+        outputs=send_outputs,
+    )
+    message_box.submit(
         fn=send_message,
         inputs=send_inputs,
         outputs=send_outputs,
