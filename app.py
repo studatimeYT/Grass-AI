@@ -17,18 +17,36 @@ Follow the character description supplied by the user, while remaining within ap
 """
 
 
-def make_messages(message, history, character_name, character_description):
+def make_messages(
+    message, history, character_name, character_description,
+    scene_title, scene_setting, scene_opening
+):
     name = (character_name or "Grass").strip()[:80]
     description = (
-        character_description
-        or "A friendly, expressive roleplay character."
+        character_description or "A friendly, expressive roleplay character."
     ).strip()[:3000]
+
+    scene_title = (scene_title or "").strip()[:120]
+    scene_setting = (scene_setting or "").strip()[:3000]
+    scene_opening = (scene_opening or "").strip()[:3000]
 
     system = (
         BASE_PROMPT
         + f"\nYour character name is {name}.\n"
         + f"Character description/personality:\n{description}"
     )
+
+    if scene_title or scene_setting or scene_opening:
+        system += (
+            "\n\nCURRENT ROLEPLAY SCENE"
+            + (f"\nScene title: {scene_title}" if scene_title else "")
+            + (f"\nSetting and situation:\n{scene_setting}" if scene_setting else "")
+            + (f"\nOpening scene:\n{scene_opening}" if scene_opening else "")
+            + "\nTreat this scene as the current story situation. Stay consistent with it. "
+              "If this is the first reply, continue naturally from the opening scene. "
+              "Never decide the user's actions, thoughts, feelings, or dialogue."
+        )
+
     messages = [{"role": "system", "content": system}]
 
     for item in (history or [])[-24:]:
@@ -43,7 +61,10 @@ def make_messages(message, history, character_name, character_description):
     return messages
 
 
-def chat(message, history, character_name, character_description):
+def chat(
+    message, history, character_name, character_description,
+    scene_title, scene_setting, scene_opening
+):
     message = (message or "").strip()
     if not message:
         return "Send a message to start chatting."
@@ -66,10 +87,11 @@ def chat(message, history, character_name, character_description):
             json={
                 "model": MODEL,
                 "messages": make_messages(
-                    message, history, character_name, character_description
+                    message, history, character_name, character_description,
+                    scene_title, scene_setting, scene_opening
                 ),
                 "temperature": 0.85,
-                "max_tokens": 700,
+                "max_tokens": 900,
             },
             timeout=90,
         )
@@ -104,20 +126,40 @@ def chat(message, history, character_name, character_description):
 with gr.Blocks(title="Grass AI") as demo:
     gr.Markdown(
         "# 🌱 Grass AI\n"
-        "### Make a character. Start a story. See where it goes."
+        "### Make a character. Choose a scene. Start a story."
     )
 
-    with gr.Row():
-        character_name = gr.Textbox(
-            label="Character name",
-            value="Grass",
-            placeholder="Who are you chatting with?",
+    with gr.Accordion("Character", open=True):
+        with gr.Row():
+            character_name = gr.Textbox(
+                label="Character name",
+                value="Grass",
+                placeholder="Who are you chatting with?",
+            )
+            character_description = gr.Textbox(
+                label="Personality / character description",
+                value="Friendly, playful, expressive, and good at roleplay.",
+                placeholder="Describe the character and their personality...",
+                lines=3,
+            )
+
+    with gr.Accordion("🎬 Scene setup", open=True):
+        scene_title = gr.Textbox(
+            label="Scene title",
+            placeholder="e.g. Lost in the Hotel",
         )
-        character_description = gr.Textbox(
-            label="Personality / character description",
-            value="Friendly, playful, expressive, and good at roleplay.",
-            placeholder="Describe the character, their personality, and the setting...",
-            lines=3,
+        scene_setting = gr.Textbox(
+            label="Setting and situation",
+            placeholder="Where does the scene take place? What is happening?",
+            lines=4,
+        )
+        scene_opening = gr.Textbox(
+            label="Opening scene",
+            placeholder="Write the opening narration or the first thing the character says...",
+            lines=4,
+        )
+        gr.Markdown(
+            "Fill in the scene before chatting. Leave these fields empty for a normal roleplay."
         )
 
     chatbot = gr.Chatbot(
@@ -129,7 +171,13 @@ with gr.Blocks(title="Grass AI") as demo:
     gr.ChatInterface(
         fn=chat,
         chatbot=chatbot,
-        additional_inputs=[character_name, character_description],
+        additional_inputs=[
+            character_name,
+            character_description,
+            scene_title,
+            scene_setting,
+            scene_opening,
+        ],
     )
 
 
