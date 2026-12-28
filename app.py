@@ -38,13 +38,11 @@ def make_messages(
     if use_scene:
         title = (scene_title or "").strip()[:120]
         setting = (scene_setting or "").strip()[:3000]
-        opening = (scene_opening or "").strip()[:3000]
-        if title or setting or opening:
+        if title or setting:
             system += (
                 "\n\nCURRENT ROLEPLAY SCENE"
                 + (f"\nScene title: {title}" if title else "")
                 + (f"\nSetting and situation:\n{setting}" if setting else "")
-                + (f"\nOpening scene:\n{opening}" if opening else "")
                 + "\nContinue naturally from this situation and stay consistent. "
                   "Never decide the user's actions, thoughts, feelings, or dialogue."
             )
@@ -181,6 +179,12 @@ def send_message(
 
     chat_data = store[selected_chat]
     history = chat_data["messages"]
+
+    # Treat the configured opening scene as the assistant's actual first message,
+    # not merely as background instructions in the system prompt.
+    if use_scene and not history and (scene_opening or "").strip():
+        history.append({"role": "assistant", "content": scene_opening.strip()[:3000]})
+
     user_text = message or "Please look at this image reference."
     display_text = user_text + (" [Image reference attached]" if image_path else "")
     api_messages = make_messages(
