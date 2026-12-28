@@ -12,13 +12,18 @@ Do not narrate the user's thoughts, feelings, dialogue, or actions.
 Do not control the user's character. Leave room for the user to respond.
 Avoid repetitive greetings, generic assistant language, and unnecessary summaries.
 Remember details from the conversation history.
-Keep replies engaging; use a few paragraphs when the scene needs it.
+Keep replies engaging and immersive.
 Follow the character description supplied by the user, while remaining within applicable safety rules.
 """
 
+
 def make_messages(message, history, character_name, character_description):
     name = (character_name or "Grass").strip()[:80]
-    description = (character_description or "A friendly, expressive roleplay character.").strip()[:3000]
+    description = (
+        character_description
+        or "A friendly, expressive roleplay character."
+    ).strip()[:3000]
+
     system = (
         BASE_PROMPT
         + f"\nYour character name is {name}.\n"
@@ -26,7 +31,6 @@ def make_messages(message, history, character_name, character_description):
     )
     messages = [{"role": "system", "content": system}]
 
-    # Gradio ChatInterface supplies history as role/content message dictionaries.
     for item in (history or [])[-24:]:
         if not isinstance(item, dict):
             continue
@@ -47,8 +51,8 @@ def chat(message, history, character_name, character_description):
     api_key = os.getenv("OPENROUTER_API_KEY")
     if not api_key:
         return (
-            "Grass AI needs an OpenRouter API key. Add OPENROUTER_API_KEY "
-            "in your Space's Settings → Variables and secrets."
+            "Grass AI is missing its OpenRouter key. Add OPENROUTER_API_KEY "
+            "in the Render service environment variables."
         )
 
     try:
@@ -65,20 +69,24 @@ def chat(message, history, character_name, character_description):
                     message, history, character_name, character_description
                 ),
                 "temperature": 0.85,
-                "max_tokens": 600,
+                "max_tokens": 700,
             },
             timeout=90,
         )
         response.raise_for_status()
         data = response.json()
         answer = data["choices"][0]["message"]["content"]
+
         if isinstance(answer, list):
             answer = "".join(
-                part.get("text", "") for part in answer
+                part.get("text", "")
+                for part in answer
                 if isinstance(part, dict)
             )
+
         answer = str(answer).strip()
         return answer or "*The character pauses, then looks back at you.*"
+
     except requests.Timeout:
         return "The model took too long to respond. Try sending your message again."
     except requests.HTTPError:
@@ -93,11 +101,12 @@ def chat(message, history, character_name, character_description):
         return f"Connection error: {str(error)[:400]}"
 
 
-with gr.Blocks(title="Grass AI", theme=gr.themes.Soft()) as demo:
+with gr.Blocks(title="Grass AI") as demo:
     gr.Markdown(
         "# 🌱 Grass AI\n"
         "### Make a character. Start a story. See where it goes."
     )
+
     with gr.Row():
         character_name = gr.Textbox(
             label="Character name",
@@ -110,25 +119,25 @@ with gr.Blocks(title="Grass AI", theme=gr.themes.Soft()) as demo:
             placeholder="Describe the character, their personality, and the setting...",
             lines=3,
         )
+
     chatbot = gr.Chatbot(
         label="Chat",
         height=520,
         placeholder="Your story starts here...",
     )
+
     gr.ChatInterface(
         fn=chat,
         chatbot=chatbot,
         additional_inputs=[character_name, character_description],
-        textbox=gr.Textbox(
-            placeholder="Write your message...",
-            container=False,
-            scale=7,
-        ),
-        submit_btn="Send",
-        retry_btn="Retry",
-        undo_btn="Undo",
-        clear_btn="Clear chat",
     )
 
+
 if __name__ == "__main__":
-    demo.queue(max_size=20).launch()
+    port = int(os.environ.get("PORT", "10000"))
+    demo.queue(max_size=20).launch(
+        server_name="0.0.0.0",
+        server_port=port,
+        theme=gr.themes.Soft(),
+        show_error=True,
+    )
