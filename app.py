@@ -336,7 +336,7 @@ with gr.Blocks(title="Grass AI") as demo:
             height=180,
         )
 
-    chatbot = gr.Chatbot(label="Chat", height=520, type="messages", placeholder="Your story starts here...")
+    chatbot = gr.Chatbot(label="Chat", height=520, placeholder="Your story starts here...")
     with gr.Row():
         message_box = gr.Textbox(
             label="Message",
