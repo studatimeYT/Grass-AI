@@ -352,7 +352,7 @@ with gr.Blocks(title="Grass AI") as demo:
 
     chat_store = gr.State({})
     with gr.Row():
-        chat_picker = gr.Dropdown(label="Your chats", choices=[], value=None, scale=5)
+        chat_picker = gr.Dropdown(label="Your chats", choices=[], value=None, allow_custom_value=True, scale=5)
         new_chat_button = gr.Button("＋ New chat", scale=1)
         delete_chat_button = gr.Button("Delete", scale=1)
 
