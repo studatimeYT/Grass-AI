@@ -112,7 +112,6 @@ with gr.Blocks(title="Grass AI", theme=gr.themes.Soft()) as demo:
         )
     chatbot = gr.Chatbot(
         label="Chat",
-        type="messages",
         height=520,
         placeholder="Your story starts here...",
     )
@@ -120,7 +119,6 @@ with gr.Blocks(title="Grass AI", theme=gr.themes.Soft()) as demo:
         fn=chat,
         chatbot=chatbot,
         additional_inputs=[character_name, character_description],
-        type="messages",
         textbox=gr.Textbox(
             placeholder="Write your message...",
             container=False,
