@@ -71,6 +71,83 @@ def import_chat_settings(file_path):
         raise gr.Error(f"Could not import settings: {error}")
 
 
+def _clean_conversation_store(store):
+    cleaned = {}
+    if not isinstance(store, dict):
+        return cleaned
+    for chat_id, chat in store.items():
+        if not isinstance(chat, dict):
+            continue
+        messages = []
+        for item in chat.get("messages", []) if isinstance(chat.get("messages", []), list) else []:
+            if not isinstance(item, dict) or item.get("role") not in ("user", "assistant"):
+                continue
+            content = item.get("content")
+            if isinstance(content, str) and content.strip():
+                messages.append({"role": item["role"], "content": content[:10000]})
+        safe_id = str(chat_id)[:100]
+        cleaned[safe_id] = {
+            "title": str(chat.get("title") or "Untitled chat")[:120],
+            "messages": messages[-500:],
+        }
+    return cleaned
+
+
+def export_all_chats(store):
+    data = {
+        "format": "grass-ai-conversations",
+        "version": 1,
+        "chats": _clean_conversation_store(store),
+    }
+    handle = tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", suffix=".json",
+                                         prefix="grass-ai-chats-", delete=False)
+    with handle:
+        json.dump(data, handle, ensure_ascii=False, indent=2)
+    return handle.name
+
+
+def export_selected_chat(store, selected_chat):
+    store = _clean_conversation_store(store)
+    if not selected_chat or selected_chat not in store:
+        raise gr.Error("Select a conversation to export first.")
+    data = {
+        "format": "grass-ai-conversations",
+        "version": 1,
+        "chats": {selected_chat: store[selected_chat]},
+    }
+    handle = tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", suffix=".json",
+                                         prefix="grass-ai-chat-", delete=False)
+    with handle:
+        json.dump(data, handle, ensure_ascii=False, indent=2)
+    return handle.name
+
+
+def import_chat_history(file_path, current_store):
+    if not file_path:
+        raise gr.Error("Choose a Grass AI conversation JSON file first.")
+    try:
+        with open(file_path, "r", encoding="utf-8") as handle:
+            data = json.load(handle)
+        if data.get("format") != "grass-ai-conversations" or data.get("version") != 1:
+            raise ValueError("This is not a supported Grass AI conversation export.")
+        incoming = _clean_conversation_store(data.get("chats", {}))
+        if not incoming:
+            raise ValueError("The file does not contain any valid conversations.")
+        store = _clean_conversation_store(current_store)
+        imported_ids = []
+        for old_id, chat in incoming.items():
+            chat_id = old_id
+            if chat_id in store:
+                chat_id = str(uuid.uuid4())
+            store[chat_id] = chat
+            imported_ids.append(chat_id)
+        selected = imported_ids[0]
+        choices = [(chat["title"], chat_id) for chat_id, chat in store.items()]
+        return store, gr.update(choices=choices, value=selected), render_history(store[selected]["messages"])
+    except (OSError, json.JSONDecodeError, AttributeError, TypeError, ValueError) as error:
+        raise gr.Error(f"Could not import conversations: {error}")
+
+
 BASE_PROMPT = """You are a character roleplay AI inside Grass AI.
 Stay in character and make the conversation feel natural, expressive, and immersive.
 Use actions in *asterisks* when appropriate.
@@ -350,7 +427,7 @@ def delete_chat(store, selected_chat):
 with gr.Blocks(title="Grass AI") as demo:
     gr.Markdown("# 🌱 Grass AI\n### Make a character. Choose a scene. Start a story.")
 
-    chat_store = gr.State({})
+    chat_store = gr.BrowserState({})
     with gr.Row():
         chat_picker = gr.Dropdown(label="Your chats", choices=[], value=None, allow_custom_value=True, scale=5)
         new_chat_button = gr.Button("＋ New chat", scale=1)
@@ -372,6 +449,16 @@ with gr.Blocks(title="Grass AI") as demo:
         scene_title = gr.Textbox(label="Scene title", placeholder="e.g. Lost in the Hotel")
         scene_setting = gr.Textbox(label="Setting and situation", placeholder="Where does the scene take place? What is happening?", lines=4)
         scene_opening = gr.Textbox(label="Opening scene", placeholder="Write the opening narration or the first thing the character says...", lines=4)
+
+    with gr.Accordion("💬 Import / export conversations", open=False):
+        gr.Markdown("Your chat history is saved in this browser's local storage, separately for each browser. Export JSON backups to move conversations to another device or keep an extra copy. Imported chats are added without deleting existing chats.")
+        export_all_button = gr.Button("Export all chats (.json)")
+        all_chats_download = gr.File(label="All conversations backup", interactive=False)
+        with gr.Row():
+            export_one_button = gr.Button("Export selected chat (.json)")
+            selected_chat_download = gr.File(label="Selected conversation", interactive=False)
+        conversations_upload = gr.File(label="Import conversations (.json)", file_types=[".json"], type="filepath")
+        import_conversations_button = gr.Button("Import conversations")
 
     with gr.Accordion("Import / export chat settings", open=False):
         gr.Markdown("Export your character, scene, persona, and research settings as a JSON file. Importing a settings file replaces those settings, but does not import or delete conversation history.")
@@ -439,6 +526,14 @@ with gr.Blocks(title="Grass AI") as demo:
         fn=import_chat_settings,
         inputs=[settings_upload],
         outputs=settings_outputs,
+    )
+
+    export_all_button.click(fn=export_all_chats, inputs=[chat_store], outputs=[all_chats_download])
+    export_one_button.click(fn=export_selected_chat, inputs=[chat_store, chat_picker], outputs=[selected_chat_download])
+    import_conversations_button.click(
+        fn=import_chat_history,
+        inputs=[conversations_upload, chat_store],
+        outputs=[chat_store, chat_picker, chatbot],
     )
 
     research_button.click(
